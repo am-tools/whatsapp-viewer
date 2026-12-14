@@ -157,17 +157,31 @@ function showError(msg){
 function u16(dv,o){ return dv.getUint16(o,true); }
 function u32(dv,o){ return dv.getUint32(o,true); }
 
-async function readZipEntries(file){
-  var size = file.size;
-  if(size < 22) throw new Error('bad-zip');
-  var tailLen = Math.min(size, 66000);
-  var tailBuf = await file.slice(size - tailLen).arrayBuffer();
-  var tail = new Uint8Array(tailBuf);
-  var eocd = -1;
-  for(var i = tail.length - 22; i >= 0; i--){
-    if(tail[i]===0x50 && tail[i+1]===0x4b && tail[i+2]===0x05 && tail[i+3]===0x06){ eocd = i; break; }
+/* Find the End of Central Directory record by reading only the tail of the
+   file. Retries briefly: a file that is still being materialised (iCloud/
+   Files placeholder, or a browser that just handed us the handle) can read
+   back empty on the first attempt. */
+async function findEocd(file){
+  for(var attempt = 0; attempt < 6; attempt++){
+    var size = file.size;
+    if(size >= 22){
+      var tailLen = Math.min(size, 66000);
+      var tailBuf = await file.slice(size - tailLen).arrayBuffer();
+      var tail = new Uint8Array(tailBuf);
+      for(var i = tail.length - 22; i >= 0; i--){
+        if(tail[i]===0x50 && tail[i+1]===0x4b && tail[i+2]===0x05 && tail[i+3]===0x06){
+          return { tailBuf: tailBuf, eocd: i, size: size, tailLen: tailLen };
+        }
+      }
+    }
+    await new Promise(function(r){ setTimeout(r, 300); });
   }
-  if(eocd < 0) throw new Error('bad-zip');
+  throw new Error('bad-zip');
+}
+
+async function readZipEntries(file){
+  var found = await findEocd(file);
+  var size = found.size, tailBuf = found.tailBuf, eocd = found.eocd, tailLen = found.tailLen;
   var dv = new DataView(tailBuf, eocd);
   var count = u16(dv,10), cdSize = u32(dv,12), cdOff = u32(dv,16);
   var eocdAbs = size - tailLen + eocd;
@@ -625,8 +639,9 @@ function renderChat(){
 function openLightbox(url){ lbImg.src = url; lb.classList.add('on'); }
 
 function reset(){
+  var old = state;
   state = { file:null, entries:[], byBase:new Map(), queues:{}, msgs:[], meNames:new Set(), swapped:false, urls:new Map(), contact:'' };
-  state.urls.forEach(function(p){ if(p && p.then) p.then(function(u){ URL.revokeObjectURL(u); }).catch(function(){}); });
+  try{ old.urls.forEach(function(p){ if(p && p.then) p.then(function(u){ URL.revokeObjectURL(u); }).catch(function(){}); }); }catch(e){}
   app.classList.remove('on');
   landing.style.display = '';
   errBox.classList.remove('on');
@@ -713,6 +728,7 @@ async function handleFile(file){
     window.scrollTo(0,0);
   }catch(err){
     var code = (err && err.message) || 'error';
+    try{ console.error('wav-open-failed', code, err); }catch(e){}
     if(code === 'bad-zip') showError('الملف ده مش ZIP صالح. تأكد إنك اخترت ملف الـZIP اللي نزّلته من واتساب (مش صورة ولا ملف تاني).');
     else if(code === 'no-transcript') showError('فتحنا الـZIP بس مش لاقيين ملف المحادثة (.txt) جواه. جرّب تصدّر المحادثة تاني من واتساب.');
     else if(code === 'no-messages') showError('لقينا ملف المحادثة بس مش قادرين نقرا منه رسايل. اتأكد إن الملف من تصدير واتساب.');
