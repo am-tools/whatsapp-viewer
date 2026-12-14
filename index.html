@@ -534,7 +534,11 @@ function mediaCard(m){
         audio.addEventListener('error', function(){
           var n = document.createElement('div');
           n.className = 'note';
-          n.textContent = 'التسجيل ده مش بيتشغل على المتصفح ده — تقدر تنزّله من اللينك تحت.';
+          n.textContent = 'التسجيل ده مش بيتشغل على المتصفح ده. ';
+          var dl = document.createElement('a');
+          dl.href = url; dl.download = e.base; dl.textContent = 'نزّل التسجيل';
+          dl.style.color = '#027eb5';
+          n.appendChild(dl);
           wrap.appendChild(n);
         });
         ab.replaceWith(audio);
