@@ -69,7 +69,7 @@ header .t span{display:block;font-size:12px;opacity:.82}
 .docbtn{display:inline-flex;align-items:center;gap:9px;background:#eef3f0;border:0;border-radius:11px;padding:10px 12px;font-size:13.5px;max-width:100%;text-align:right;cursor:pointer;color:#111b21;text-decoration:none;overflow:hidden}
 .docbtn .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:left;font-size:12.5px;color:#54656f}
 .docbtn .ic{font-size:18px;flex:none}
-audio,video{width:100%;max-width:260px;display:block;margin-top:4px}
+audio,video{width:240px;max-width:100%;min-width:200px;display:block;margin-top:4px}
 .note{font-size:12px;color:#8b1a12;margin-top:4px}
 #lightbox{position:fixed;inset:0;background:#000;display:none;align-items:center;justify-content:center;z-index:60}
 #lightbox.on{display:flex}
@@ -323,7 +323,7 @@ function parseChat(text){
   for(i=0;i<raw.length;i++){
     var r = raw[i], g = r.g;
     var d = +g[1], mo = +g[2], y = +g[3], hh = +g[4], mi = +g[5];
-    var ap = (g[6]||'').toLowerCase();
+    var ap = (g[7]||'').toLowerCase();
     if(r.order === 'mdy'){ var t = d; d = mo; mo = t; }
     if(y < 100) y = (y < 70 ? 2000 + y : 1900 + y);
     var h24 = hh;
@@ -484,6 +484,7 @@ async function loadThumb(el){
     var url = await entryUrl(entry);
     var img = document.createElement('img');
     img.alt = entry.base; img.loading = 'lazy';
+    img.onload = function(){ if(ph && ph.parentNode) ph.parentNode.removeChild(ph); };
     img.onerror = function(){ if(ph) ph.textContent = 'المعاينة مش متاحة — دوس تفتح'; };
     img.src = url;
     el.appendChild(img);
